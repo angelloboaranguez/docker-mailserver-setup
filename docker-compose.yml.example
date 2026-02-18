@@ -1,0 +1,57 @@
+services:
+  docker-mailserver:
+    image: docker.io/mailserver/docker-mailserver:latest
+    container_name: docker-mailserver
+    hostname: ${HOSTNAME}
+    #domainname: ${DOMAINNAME}
+    #env_file: mailserver.env
+    ports:
+      - "25:25" # SMTP
+      - "143:143" # IMAP
+      - "587:587" # Submission
+      - "993:993" # IMAPS
+      - "110:110" # POP3
+      - "995:995" # POP3S
+      - "465:465" # ESMTP (implicit TLS)
+    volumes:
+      - ./docker-data/dms/mail-data/:/var/mail/
+      - ./docker-data/dms/mail-state/:/var/mail-state/
+      - ./docker-data/dms/mail-logs/:/var/log/mail/
+      # Path should be adjusted accordingly:
+      - ../nginx-proxy/certs:/etc/letsencrypt/live/:ro
+      - ./config/:/tmp/docker-mailserver/
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - nginx-network
+    environment:
+      - LOG_LEVEL=debug
+      #- SRS_DOMAINNAME=${DOMAINNAME}
+      - ENABLE_FAIL2BAN=1
+      # If letsencrypt for SSL/TLS certificate is used (otherwise adapt)
+      - SSL_TYPE=letsencrypt
+      - SSL_DOMAIN=${DOMAINNAME}
+      #- DOMAINNAME=${DOMAINNAME}
+      #- SSL_TYPE=manual
+      #- SSL_CERT_PATH=/etc/letsencrypt/live/${DOMAINNAME}/fullchain.pem
+      #- SSL_KEY_PATH=/etc/letsencrypt/live/${DOMAINNAME}/privkey.pem
+      - PERMIT_DOCKER=network
+      - ONE_DIR=1
+      - ENABLE_POSTGREY=0
+      - ENABLE_CLAMAV=1
+      - ENABLE_SPAMASSASSIN=1
+      - SPOOF_PROTECTION=1
+      - POSTMASTER_ADDRESS=${POSTMASTER_ADDRESS}
+    cap_add:
+      - NET_ADMIN # For Fail2Ban to work
+      - SYS_PTRACE
+    healthcheck:
+      test: "ss --listening --tcp | grep -P 'LISTEN.+:smtp' || exit 1"
+      timeout: 5s
+      retries: 0
+    stop_grace_period: 1m
+    restart: unless-stopped
+
+networks:
+  nginx-network:
+    name: nginx-network
+    external: true

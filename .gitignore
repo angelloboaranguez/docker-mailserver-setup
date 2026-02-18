@@ -1,0 +1,5 @@
+config*
+docker*
+!docker-compose.yml.example
+mailserver.env
+.env
